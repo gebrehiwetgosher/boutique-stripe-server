@@ -1,0 +1,14 @@
+frontend/
+  index.html
+  produit.html
+  admin.html (si tu veux)
+  images/       ← ton dossier images
+  style.css     ← si tu as un CSS séparé
+cd C:\Users\Love6\Desktop\frontend2
+echo "# ma-boutique" >> README.md
+git init
+git add .
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/gebrehiwetgosher/ma-boutique.git
+git push -u origin main

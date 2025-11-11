@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" /> 
+  <meta name="viewport" content="width=device-width, initial-scale=1" />   
+  <title>Ma Boutique - Paiement Sécurisé</title>
+  <script src="https://js.stripe.com/v3/"></script>
+  <style>
+    :root { --blue:#0b72e7; --gray:#f5f7fb; --dark:#222; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial, sans-serif; background:var(--gray); }
+    .header { background:#fff; border-bottom:1px solid #e6e8ef; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; }
+    .header h1 { font-size:18px; margin:0; color:var(--dark); }
+    .container { max-width:1100px; margin:20px auto; padding:0 16px; display:grid; grid-template-columns: 2fr 1fr; gap:18px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px; }
+    .card { background:#fff; border:1px solid #e6e8ef; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; transition:transform .2s ease, box-shadow .2s ease; cursor:pointer; }
+    .card:hover { transform:scale(1.02); box-shadow:0 6px 18px rgba(0,0,0,0.1); }
+    .card img { width:100%; height:160px; object-fit:cover; }
+    .card .body { padding:12px; display:flex; flex-direction:column; gap:6px; }
+    .price { color:#0b6b3f; font-weight:700; }
+    .btn { background:var(--blue); color:#fff; border:0; padding:10px 12px; border-radius:10px; cursor:pointer; font-weight:700; transition:background .2s; }
+    .btn:hover { background:#084eb8; }
+    .panel { background:#fff; border:1px solid #e6e8ef; border-radius:12px; padding:14px; }
+    .line { display:flex; justify-content:space-between; align-items:center; margin:8px 0; }
+    .badge { background:#eef4ff; color:#2653d8; border-radius:999px; padding:2px 8px; font-size:12px; }
+    .total { display:flex; justify-content:space-between; font-weight:800; margin-top:12px; border-top:1px dashed #e6e8ef; padding-top:10px; }
+    #card-element { padding:10px; border:1px solid #e6e8ef; border-radius:10px; }
+    .msg { margin-top:10px; padding:10px; border-radius:10px; display:none; }
+    .msg.ok { display:block; background:#e7fff2; border:1px solid #b9f3cf; color:#145a32; }
+    .msg.err{ display:block; background:#ffefef; border:1px solid #ffc5c5; color:#8a1212; }
+    .small { color:#666; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🛍️ Ma Boutique</h1>
+    <div class="badge" id="cart-count">Panier: 0</div>
+  </div>
+
+  <div class="container">
+    <div>
+      <div class="grid" id="products"></div>
+    </div>
+    <div class="panel">
+      <h3>Votre panier</h3>
+      <div id="cart"></div>
+      <div class="total"><span>Total</span><strong id="total">0,00 €</strong></div>
+      <div style="margin-top:12px">
+        <label class="small">Carte bancaire</label>
+        <div id="card-element"></div>
+        <button class="btn" id="pay">Payer</button>
+        <button class="btn" style="background:#999;margin-top:6px" id="clear">Vider le panier</button>
+        <div id="message" class="msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERVER_URL = 'https://boutique-stripe-server.onrender.com'; // ton backend Stripe Render   
+    const stripe = Stripe('pk_test_VOTRE_CLE_PUBLISHABLE'); // ⚠️ remplace par ta clé publique Stripe
+    let CART = [];
+
+    function fmt(cents){ return (cents/100).toFixed(2).replace('.', ',') + ' €'; }
+
+    const PRODUCTS = [
+      { id: 'p1', name: 'T-shirt Classic', price_cents: 1999, image: 'https://picsum.photos/seed/tshirt/300/200' },
+      { id: 'p2', name: 'Casquette Logo', price_cents: 1499, image: 'https://picsum.photos/seed/cap/300/200' },
+      { id: 'p3', name: 'Chaussures Sport', price_cents: 5599, image: 'https://picsum.photos/seed/shoes/300/200' },
+      { id: 'p4', name: 'Sac Tote', price_cents: 1299, image: 'https://picsum.photos/seed/tote/300/200' },
+      { id: 'p5', name: 'Mug', price_cents: 999, image: 'https://picsum.photos/seed/mug/300/200' }
+    ];
+
+    function loadProducts(){
+      const holder = document.getElementById('products');
+      holder.innerHTML = '';
+      PRODUCTS.forEach(p=>{
+        const el = document.createElement('div');
+        el.className='card';
+        el.innerHTML = `
+          <img src="${p.image}" alt="${p.name}" onclick="window.location='produit.html?id=${p.id}'">
+          <div class="body">
+            <div><strong>${p.name}</strong></div>
+            <div class="price">${fmt(p.price_cents)}</div>
+            <button class="btn">Ajouter</button>
+          </div>`;
+        el.querySelector('button').onclick = ()=> addToCart(p);
+        holder.appendChild(el);
+      });
+    }
+
+    function addToCart(p){
+      const found = CART.find(x=>x.id===p.id);
+      if(found) found.qty++;
+      else CART.push({ id:p.id, name:p.name, price_cents:p.price_cents, qty:1 });
+      renderCart();
+    }
+
+    function changeQty(id, delta){
+      const it = CART.find(x=>x.id===id);
+      if(!it) return;
+      it.qty += delta;
+      if(it.qty<=0) CART = CART.filter(x=>x.id!==id);
+      renderCart();
+    }
+
+    function renderCart(){
+      const wrap = document.getElementById('cart');
+      wrap.innerHTML = '';
+      let total = 0;
+      CART.forEach(it=>{
+        total += it.price_cents * it.qty;
+        const row = document.createElement('div');
+        row.className='line';
+        row.innerHTML = `
+          <div>
+            <div><strong>${it.name}</strong></div>
+            <div class="small">${fmt(it.price_cents)} x ${it.qty}</div>
+          </div>
+          <div>
+            <button class="btn" style="padding:6px 10px" onclick="changeQty('${it.id}', -1)">-</button>
+            <button class="btn" style="padding:6px 10px;margin-left:6px" onclick="changeQty('${it.id}', +1)">+</button>
+          </div>`;
+        wrap.appendChild(row);
+      });
+      document.getElementById('total').textContent = fmt(total);
+      document.getElementById('cart-count').textContent = 'Panier: ' + CART.reduce((s,x)=>s+x.qty,0);
+    }
+
+    function showMsg(text, ok=true){
+      const m = document.getElementById('message');
+      m.className = 'msg ' + (ok?'ok':'err');
+      m.textContent = text;
+    }
+
+    document.getElementById('clear').addEventListener('click', ()=>{
+      CART = [];
+      renderCart();
+      showMsg('🧹 Panier vidé.', true);
+    });
+
+    document.getElementById('pay').addEventListener('click', ()=>{
+      if(CART.length===0){ showMsg('Votre panier est vide.', false); return; }
+      const totalCents = CART.reduce((s,x)=>s+x.price_cents*x.qty,0);
+      showMsg('✅ Commande simulée avec succès — total ' + fmt(totalCents), true);
+      CART = [];
+      renderCart();
+    });
+
+    loadProducts();
+    renderCart();
+  </script>
+</body>
+</html>
+

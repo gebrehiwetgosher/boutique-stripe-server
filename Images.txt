@@ -1,0 +1,3 @@
+tshirt.jpg
+casquette.jpg
+chaussures.jpg

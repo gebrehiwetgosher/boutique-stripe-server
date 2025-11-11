@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin - Commandes</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background: #222;
+      color: #fff;
+      padding: 15px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 20px; }
+    table {
+      width: 95%;
+      margin: 20px auto;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      padding: 12px 15px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #007bff;
+      color: white;
+    }
+    tr:hover {
+      background-color: #f1f1f1;
+    }
+    .empty {
+      text-align: center;
+      padding: 30px;
+      font-size: 16px;
+      color: #666;
+    }
+    footer {
+      text-align: center;
+      color: #888;
+      margin: 20px 0;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📦 Tableau de bord - Commandes</h1>
+    <a href="/" style="color:white;text-decoration:none;font-weight:bold;">← Retour Boutique</a>
+  </header>
+
+  <table id="orders-table">
+    <thead>
+      <tr>
+        <th>ID Commande</th>
+        <th>Payment Intent</th>
+        <th>Articles</th>
+        <th>Date</th>
+      </tr>
+    </thead>
+    <tbody id="orders-body"></tbody>
+  </table>
+
+  <footer>Admin Panel © 2025 | Démo Boutique</footer>
+
+  <script>
+    async function loadOrders() {
+      const res = await fetch('/api/admin/orders');
+      const data = await res.json();
+      const body = document.getElementById('orders-body');
+      body.innerHTML = '';
+
+      if (!data.length) {
+        const row = document.createElement('tr');
+        row.innerHTML = '<td colspan="4" class="empty">Aucune commande enregistrée</td>'; 
+        body.appendChild(row);
+        return;
+      }
+
+      data.forEach(o => {
+        const items = o.items.map(it => `${it.qty}x ${it.id}`).join('<br>');
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${o.id}</td>
+          <td>${o.payment_intent}</td>
+          <td>${items}</td>
+          <td>${new Date(o.created_at).toLocaleString()}</td>
+        `;
+        body.appendChild(row);
+      });
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>
+

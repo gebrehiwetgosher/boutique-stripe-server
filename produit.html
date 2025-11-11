@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />  
+  <title>Détail du produit</title>
+  <style>
+    :root { --blue:#0b72e7; --gray:#f5f7fb; --green:#0b6b3f; --dark:#222; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family:Arial, sans-serif;
+      background:var(--gray);
+      color:var(--dark);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      min-height:100vh;
+      padding:20px;
+    }
+    .card {
+      background:#fff;
+      border-radius:16px;
+      box-shadow:0 6px 20px rgba(0,0,0,0.1);
+      max-width:460px;
+      width:100%;
+      overflow:hidden;
+      animation:fadeIn .6s ease;
+    }
+    @keyframes fadeIn { from{opacity:0; transform:translateY(15px);} to{opacity:1; transform:none;} }
+    .image-wrapper img { width:100%; height:320px; object-fit:cover; }
+    .info { padding:20px; }
+    h2 { font-size:22px; margin-bottom:8px; }
+    .price { color:var(--green); font-weight:bold; font-size:20px; margin-bottom:15px; }
+    button {
+      border:none;
+      border-radius:10px;
+      padding:14px 18px;
+      font-size:16px;
+      font-weight:600;
+      cursor:pointer;
+      width:100%;
+      margin-top:10px;
+      transition:0.2s;
+    }
+    .btn-add { background:var(--blue); color:#fff; }
+    .btn-add:hover { background:#084eb8; }
+    .btn-share { background:#eef4ff; color:var(--blue); }
+    .btn-share:hover { background:#dbe6ff; }
+    a.back {
+      display:inline-block;
+      margin-top:16px;
+      color:var(--blue);
+      text-decoration:none;
+      font-weight:600;
+    }
+    a.back:hover { text-decoration:underline; }
+
+    /* --- Version mobile --- */
+    @media (max-width:600px) {
+      body { padding:10px; }
+      .card { max-width:100%; border-radius:10px; }
+      h2 { font-size:20px; }
+      .price { font-size:18px; }
+      button { font-size:15px; padding:12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="product-card">
+    <div class="image-wrapper">
+      <img id="p-image" src="" alt="Produit" />
+    </div>
+    <div class="info">
+      <h2 id="p-name">Chargement...</h2>
+      <div class="price" id="p-price"></div>
+      <button class="btn-add" id="add-btn">Ajouter au panier</button>
+      <button class="btn-share" id="share-btn">Partager par e-mail</button>
+      <a href="index.html" class="back">← Retour à la boutique</a>
+    </div>
+  </div>
+
+  <script>
+    // Liste de produits (même que sur index.html)
+    const PRODUCTS = [
+      { id: 'p1', name: 'T-shirt Classic', price_cents: 1999, image: 'https://picsum.photos/seed/tshirt/600/400' },
+      { id: 'p2', name: 'Casquette Logo', price_cents: 1499, image: 'https://picsum.photos/seed/cap/600/400' },
+      { id: 'p3', name: 'Chaussures Sport', price_cents: 5599, image: 'https://picsum.photos/seed/shoes/600/400' },
+      { id: 'p4', name: 'Sac Tote', price_cents: 1299, image: 'https://picsum.photos/seed/tote/600/400' },
+      { id: 'p5', name: 'Mug', price_cents: 999, image: 'https://picsum.photos/seed/mug/600/400' }
+    ];
+
+    // Récupère l'ID du produit depuis l'URL
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    const product = PRODUCTS.find(p => p.id === id);
+
+    if (!product) {
+      document.getElementById('product-card').innerHTML = "<p>❌ Produit introuvable.</p>";
+    } else {
+      document.getElementById('p-image').src = product.image;
+      document.getElementById('p-name').textContent = product.name;
+      document.getElementById('p-price').textContent = (product.price_cents / 100).toFixed(2) + " €";
+
+      document.getElementById('add-btn').onclick = () => {
+        // --- Sauvegarde dans le panier global (localStorage) ---
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const found = cart.find(x => x.id === product.id);
+        if (found) found.qty++;
+        else cart.push({ id: product.id, name: product.name, price_cents: product.price_cents, qty: 1 });
+        localStorage.setItem('cart', JSON.stringify(cart));
+
+        // Message et redirection automatique
+        alert("✅ " + product.name + " ajouté au panier !");
+        window.location.href = "index.html"; // redirige vers la boutique
+      };
+
+      document.getElementById('share-btn').onclick = () => {
+        const subject = encodeURIComponent("Découvre ce produit : " + product.name);
+        const body = encodeURIComponent("Regarde ce produit sur ma boutique : " + window.location.href);
+        window.location.href = `mailto:?subject=${subject}&body=${body}`;
+      };
+    }
+  </script>
+</body>
+</html>
